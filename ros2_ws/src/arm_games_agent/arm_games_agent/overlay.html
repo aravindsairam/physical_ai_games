@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude plays chess</title>
+<style>
+  :root { --bg:#0e1013; --panel:#171a1f; --deep:#101216; --line:#2a2f37; --ink:#f1efe9; --dim:#9aa1ab; --accent:#d97757; --good:#8fc79a; --bad:#e8877a;
+          --light:#dccfb2; --dark:#8fa67c; --mono:"JetBrains Mono","DejaVu Sans Mono",monospace; }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { background: var(--bg); color: var(--ink); font: 17px/1.5 "Inter","DejaVu Sans",system-ui,sans-serif; height: 100vh; padding: 14px; overflow: hidden;
+         display: grid; gap: 14px; grid-template: auto minmax(0,1fr) / minmax(300px, 27vw) minmax(0,1fr) min(37vw, 78vh); }
+  button { font: inherit; color: var(--ink); cursor: pointer; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+  .col { display: flex; flex-direction: column; gap: 14px; min-height: 0; min-width: 0; }
+
+  header { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; }
+  header h1 { font-size: 22px; } .grow { flex: 1; }
+  .pill { font-size: 14px; color: var(--dim); border: 1px solid var(--line); border-radius: 99px; padding: 3px 12px; }
+  #phase.on { color: var(--accent); border-color: var(--accent); }
+  header button { background: #242932; border: 1px solid var(--line); border-radius: 9px; padding: 8px 16px; } header button:hover { background: #2e343f; }
+  header button.main { background: var(--accent); border-color: var(--accent); color: #1a0f0a; font-weight: 600; }
+  header #quit { border-color: #8a4238; color: var(--bad); background: none; }
+
+  .cam { position: relative; overflow: hidden; aspect-ratio: 16/9; flex: none; background: var(--deep); cursor: zoom-in; }
+  .cam img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cam span { position: absolute; left: 10px; top: 10px; font-size: 13px; background: #000b; padding: 2px 10px; border-radius: 99px; } .cam span::before { content: "● "; color: #ff5b4d; }
+  .cam img:not([src]) { visibility: hidden; }
+  .private { color: var(--dim); font-size: 13px; margin-top: -8px; }
+  .tiles { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; } .tile { padding: 8px 12px; } .tile small { display: block; color: var(--dim); font-size: 12px; } .tile b { font-size: 19px; }
+  .says { flex: 1; min-height: 0; padding: 12px 16px; overflow: auto; } h2 { font-size: 12px; letter-spacing: .12em; color: var(--dim); font-weight: 600; margin-bottom: 4px; }
+  #say { font-size: clamp(18px,1.25vw,24px); line-height: 1.35; }
+
+  .tabs nav { display: flex; border-bottom: 1px solid var(--line); padding: 0 8px; flex: none; }
+  .tabs { display: flex; flex-direction: column; min-height: 0; }
+  .tabs nav button { background: none; border: 0; border-bottom: 3px solid transparent; color: var(--dim); font-size: 16px; padding: 10px 16px 8px; }
+  .tabs nav button[aria-selected=true] { color: var(--ink); border-color: var(--accent); }
+  .page { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 18px 18px 10px; scrollbar-color: #3a404a transparent; }
+  .entry { display: grid; grid-template-columns: 46px minmax(0,1fr); gap: 10px; margin-bottom: 11px; } .entry > time { color: #6f7680; font: 13px/1.9 var(--mono); text-align: right; }
+  .turn { margin: 18px 0 12px 56px; padding-bottom: 5px; border-bottom: 1px solid var(--line); color: var(--ink); font-weight: 600; } .turn:first-child { margin-top: 0; }
+  .thought { border-left: 3px solid var(--accent); background: #d9775714; border-radius: 0 8px 8px 0; padding: 8px 14px; white-space: pre-wrap; color: #ead9cf; }
+  .spoken { font-weight: 600; } .spoken::before { content: "“"; color: var(--accent); } .spoken::after { content: "”"; color: var(--accent); } .written { white-space: pre-wrap; }
+  .call { font: 15px/1.5 var(--mono); background: var(--deep); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; overflow-wrap: anywhere; }
+  .reply { font: 15px/1.5 var(--mono); color: var(--good); margin-top: 5px; } .reply.bad { color: var(--bad); } .reply.wait { color: var(--dim); }
+  .shot { position: relative; display: block; width: min(320px, 100%); margin-top: 8px; } .shot b { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 3px solid #ff5b4d; border-radius: 50%; box-shadow: 0 0 0 2px #fff9, inset 0 0 0 1px #fff9; pointer-events: none; }
+  .shot b::after { content: ""; position: absolute; inset: 8px; border-radius: 50%; background: #ff5b4d; }
+  .entry img { display: block; width: 100%; border-radius: 8px; border: 1px solid var(--line); cursor: zoom-in; }
+  .empty { color: var(--dim); margin-left: 12px; }
+  #sees { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px; overflow: hidden; } #sees img { flex: 1; min-height: 0; max-width: 100%; object-fit: contain; border-radius: 8px; } #sees p { color: var(--dim); font-size: 15px; }
+  #zoom { position: fixed; inset: 0; background: #000d; display: grid; place-items: center; z-index: 20; cursor: zoom-out; } #zoom img { max-width: 96vw; max-height: 96vh; min-height: 60vh; object-fit: contain; border-radius: 8px; }
+
+  #board { display: grid; grid-template: repeat(8,minmax(0,1fr)) / repeat(8,minmax(0,1fr)); aspect-ratio: 1; border-radius: 10px; overflow: hidden; touch-action: none; user-select: none; flex: none; container-type: inline-size; }
+  .sq { position: relative; display: flex; align-items: center; justify-content: center; background: var(--light); } .sq.d { background: var(--dark); }
+  .sq i { position: absolute; font: 600 1.7cqw/1 sans-serif; color: #0008; } .sq i.f { right: 5px; bottom: 5px; } .sq i.r { left: 5px; top: 5px; }
+  .pc { font: 10.2cqw/1 "DejaVu Sans","Noto Sans Symbols2","Segoe UI Symbol",sans-serif; pointer-events: none; }
+  .pc.w { color: #fffdf6; -webkit-text-stroke: .26cqw #3b3027; paint-order: stroke fill; } .pc.b { color: #35231c; -webkit-text-stroke: .1cqw #1a100c; }
+  .last::after { content: ""; position: absolute; inset: 0; background: #f2c14e55; } .check { background: #e0685a !important; }
+  .mine { cursor: grab; } .sel { box-shadow: inset 0 0 0 4px var(--accent); }
+  .can::before { content: ""; position: absolute; width: 28%; height: 28%; border-radius: 50%; background: #0005; z-index: 1; } .can { cursor: pointer; }
+  .can.full::before { width: 92%; height: 92%; background: none; border: 5px solid #0005; }
+  #drag { position: fixed; z-index: 9; transform: translate(-50%,-55%); pointer-events: none; }
+
+
+  .ask { display: flex; align-items: center; gap: 10px; min-height: 46px; } .ask #status { flex: 1; } .ask button { border-radius: 9px; padding: 9px 16px; border: 1px solid var(--line); background: #242932; white-space: nowrap; }
+  .ask button.main { background: var(--accent); border-color: var(--accent); color: #1a0f0a; font-weight: 600; }
+  #status { font-size: 23px; font-weight: 600; display: flex; align-items: center; gap: 12px; padding: 0 4px; min-height: 1.5em; }
+  #status.busy::before { content: ""; width: 14px; height: 14px; flex: none; border-radius: 50%; background: var(--accent); animation: pulse 1.2s infinite ease-in-out; }
+  @keyframes pulse { 50% { opacity: .25; transform: scale(.7); } }
+  .sheet { flex: 1; min-height: 60px; overflow-y: auto; padding: 12px 16px; } #sheet { font: 16px/1.7 var(--mono); color: #d5d3cd; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  body.replay .game { display: none; } body.replay { grid-template-columns: 340px minmax(0,1fr) 0; }
+  body.cube .chess, body:not(.cube) .cubes { display: none !important; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #net { display: grid; grid-template: repeat(9,minmax(0,1fr)) / repeat(12,minmax(0,1fr)); aspect-ratio: 12/9; gap: 3px; padding: 18px; flex: none; }
+  #net i { border-radius: 3px; background: #23272e; box-shadow: inset 0 0 0 1px #0006; } #net i.mid { box-shadow: inset 0 0 0 2px #0008; }
+  #plan { display: flex; flex-wrap: wrap; gap: 8px; } #plan span { display: flex; align-items: center; gap: 7px; border: 1px solid var(--line); background: var(--deep); border-radius: 8px; padding: 4px 11px; font: 15px/1.5 var(--mono); }
+  #plan span::before { content: ""; width: 14px; height: 14px; border-radius: 3px; background: var(--c); } #plan .done { opacity: .38; } #plan .now { border-color: var(--accent); background: #d9775722; }
+  #scrambles { display: flex; gap: 10px; } #scrambles button { flex: 1; border-radius: 9px; padding: 11px; border: 1px solid var(--line); background: #242932; } #scrambles button:hover { border-color: var(--accent); }
+  @media (max-width: 1100px) { body { display: flex; flex-direction: column; height: auto; overflow: auto; } header { flex-wrap: wrap; } .col.right { order: -1; } header { order: -2; } .tabs { height: 560px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Claude plays chess</h1><span class="pill">simulation</span><span class="pill" id="model" hidden></span><span class="pill" id="phase"></span>
+  <span class="grow"></span>
+  <button id="retry" class="main" hidden>Try again</button>
+  <button id="new" class="main" hidden>New game</button>
+  <button id="reset" title="Put every piece back where the official position says" hidden>Reset pieces</button>
+  <button id="quit" hidden>End game</button>
+</header>
+
+<div class="col left">
+  <div class="cam panel game"><img id="cam-scene" alt="Live view of the robot"><span>robot</span></div>
+  <div class="cam panel game chess"><img id="cam-wrist" alt="Live view from the gripper"><span>hand: Claude's only camera</span></div>
+  <div class="pair game cubes">
+    <div class="cam panel"><img id="cam-left_live" alt="Live view from the left hand"><span>left hand</span></div>
+    <div class="cam panel"><img id="cam-right_live" alt="Live view from the right hand"><span>right hand</span></div>
+  </div>
+  <p class="private game chess">Claude has only the camera on the hand, and sees only the pictures it stops to take.</p>
+  <p class="private game cubes">Claude has only the cameras on the two hands, and sees only the pictures it stops to take.</p>
+  <div class="tiles">
+    <div class="tile panel"><small class="chess">this move</small><small class="cubes">time</small><b id="clock">0:00</b></div><div class="tile panel"><small>cost</small><b id="cost">$0.00</b></div>
+    <div class="tile panel chess"><small>misreads</small><b id="misreads">0</b></div><div class="tile panel cubes"><small>turns made</small><b id="made">0</b></div>
+    <div class="tile panel"><small class="chess">resets</small><small class="cubes">put back by hand</small><b id="resets">0</b></div>
+  </div>
+  <div class="says panel"><h2>CLAUDE SAYS</h2><div id="say"></div></div>
+</div>
+
+<div class="tabs panel">
+  <nav role="tablist">
+    <button role="tab" data-page="thinking" aria-selected="true">Thinking</button>
+    <button role="tab" data-page="sees" aria-selected="false">What Claude sees</button>
+  </nav>
+  <div id="thinking" class="page"><p class="empty"><span class="chess">Make your move and say yes. </span>What Claude thinks and does shows up here.</p></div>
+  <div id="sees" class="page" hidden><p>No picture yet.</p></div>
+</div>
+
+<div class="col right game">
+  <div class="ask"><div id="status">Connecting…</div><button id="yes" class="main" hidden>Yes, Claude's turn</button><button id="back" hidden>Take back</button></div>
+  <div id="board" class="chess" aria-label="Chess board, you play white"></div>
+  <div class="sheet panel chess"><h2>MOVES</h2><div id="sheet"></div></div>
+  <div id="scrambles" class="cubes" hidden></div>
+  <div class="panel cubes"><h2 style="padding:14px 18px 0">THE CUBE AS CLAUDE READ IT</h2><div id="net" aria-label="The cube unfolded"></div></div>
+  <div class="sheet panel cubes"><h2>TURNS TO MAKE</h2><div id="plan"></div></div>
+</div>
+<div id="zoom" hidden><img alt=""></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const minutes = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+
+// --- tabs and enlarging pictures ---
+document.querySelectorAll(".tabs nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tabs nav button").forEach(o => { o.setAttribute("aria-selected", o === b); $(o.dataset.page).hidden = o !== b; });
+  follow();
+});
+document.addEventListener("click", e => {
+  const big = $("zoom").firstChild;
+  if (!$("zoom").hidden) { $("zoom").hidden = true; big.removeAttribute("src"); delete big.dataset.live; }
+  else if (e.target.matches(".cam img, .entry img")) {
+    if (e.target.matches(".cam img")) big.dataset.live = e.target.id.slice(4);
+    big.src = e.target.src; $("zoom").hidden = false;
+  }
+});
+
+// --- the timeline: what Claude thinks, does and gets back, in order ---
+const calls = new Map(); let shot = null, began = 0, turnBegan = 0, turnTook = null, doing = "", pausedWhy = "", away = false;
+let following = true;                          // until the reader scrolls up; loading pictures must not end it
+const follow = () => { if (following) $("thinking").scrollTop = 1e9; };
+$("thinking").onwheel = $("thinking").ontouchmove = $("thinking").onpointerdown = () => setTimeout(() => {
+  const box = $("thinking"); following = box.scrollHeight - box.scrollTop - box.clientHeight < 80; }, 150);
+function show(node) { $("thinking").querySelector(".empty")?.remove(); $("thinking").append(node); follow(); }
+function entry(e, ...content) { const row = el("div", "entry"); row.append(el("time", "", minutes(e.t - (began || e.t)))); const cell = el("div"); cell.append(...content); row.append(cell); show(row); return cell; }
+const DOING = { look: "looking with its hand camera", pick: "picking up a piece", place: "putting a piece down", discard: "taking a piece off the board", take_spare_queen: "fetching the spare queen",
+                end_turn: "pressing the clock", announce_move: "announcing its move", report_opponent_move: "reporting your move", call_arbiter: "calling the arbiter", fetch_cube: "fetching the cube from the table", roll_cube: "rolling the cube over", solve_cube: "working out the turns", tell_robot: "telling the robot how the cube lies",
+                turn_face: "turning a face", declare_solved: "calling it solved", ask_for_help: "asking for help" };
+const brief = v => Array.isArray(v) ? `${v.length} faces` : v;
+const on = {
+  game_start: e => { began = e.t; $("model").textContent = e.model; $("model").hidden = false; },
+  turn_start: e => { began = began || e.t; show(el("div", "turn", e.title || "Move " + e.move_number)); turnBegan = e.t; turnTook = null; doing = ""; },
+  thinking: e => entry(e, el("div", "thought", e.text.trim())),
+  text: e => entry(e, el("div", "written", e.text.trim())),
+  say: e => { $("say").textContent = e.text; entry(e, el("div", "spoken", e.text)); },
+  tool_call: e => {
+    if (e.name === "say") return;
+    doing = DOING[e.name] || "";
+    if (e.name === "turn_face") { doing = `turning ${e.input?.colour} ${WAY[e.input?.direction] || ""}`; plan.now = true; drawPlan(); }
+    const reply = el("div", "reply wait", "→ …");
+    if (e.name === "pick" && shot && Number.isFinite(e.input?.column) && Number.isFinite(e.input?.row)) {        // show where Claude points
+      const mark = el("b"); mark.style.left = e.input.column / 10.24 + "%"; mark.style.top = e.input.row / 10.24 + "%"; shot.append(mark);
+    }
+    calls.set(e.id, [entry(e, el("div", "call", `${e.name}(${Object.values(e.input || {}).map(brief).join(", ")})`), reply), reply]);
+  },
+  tool_result: e => {
+    doing = "";
+    if (e.name === "solve_cube" && e.text.startsWith("turns: ")) { plan = { turns: e.text.slice(7).split(", ").map(t => t.split(" ")).filter(t => WAY[t[1]]), done: 0, now: false }; drawPlan(); }
+    if (e.name === "turn_face") { plan.now = false; if (!e.is_error) { plan.done++; $("made").textContent = ++made; } drawPlan(); }
+    const [cell, reply] = calls.get(e.id) || []; calls.delete(e.id);
+    const pictures = (e.images || []).map(src => { const img = new Image(); img.src = "/" + src; img.alt = e.text; return img; });
+    const shots = pictures.map(p => { const s = el("div", "shot"); s.append(p); return s; }); shot = shots.at(-1) || shot;
+    if (cell) { reply.className = "reply" + (e.is_error ? " bad" : ""); reply.textContent = "→ " + e.text; cell.append(...shots); follow(); }
+    for (const img of pictures) img.onload = follow;
+    if (pictures.length) $("sees").replaceChildren(...pictures.map(p => p.cloneNode()), el("p", "", `${e.text}, taken at ${minutes(e.t - (began || e.t))}`));
+  },
+  white_move: e => moves(e.score_sheet), black_move: e => { moves(e.score_sheet); turnTook = e.t - turnBegan; },
+  cube: e => drawNet(e.facelets), game_over: e => { turnTook = e.t - turnBegan; },
+  misread: e => $("misreads").textContent = e.total,
+  reset: e => { $("resets").textContent = e.total; show(el("div", "turn", "Pieces put back")); },
+  spend: e => $("cost").textContent = "$" + e.total_usd.toFixed(2),
+  paused: e => { pausedWhy = e.detail || e.status.replaceAll("_", " "); entry(e, el("div", "reply bad", "stopped: " + pausedWhy)); },
+};
+function moves(sheet) { $("sheet").replaceChildren(...sheet.split(/ (?=\d+\.)/).filter(Boolean).map(m => el("span", "", m))); $("sheet").parentNode.scrollTop = 1e9; }
+
+// --- the cube, drawn only from what Claude reported and the turns made since ---
+const WAY = { cw: "↻", ccw: "↺", half: "½" }, PAINT = { U: "#f4f3ef", R: "#c8202b", F: "#1c9a4b", D: "#f7cf1d", L: "#f47b20", B: "#1f5fc4" };
+const NAMED = { white: "U", red: "R", green: "F", yellow: "D", orange: "L", blue: "B" }, PLACE = { U: [0, 3], L: [3, 0], F: [3, 3], R: [3, 6], B: [3, 9], D: [6, 3] };
+let plan = { turns: [], done: 0, now: false }, made = 0;
+const cells = [..."URFDLB"].flatMap(f => [...Array(9).keys()].map(i => {
+  const c = el("i", i === 4 ? "mid" : ""); c.style.gridArea = `${PLACE[f][0] + Math.floor(i / 3) + 1} / ${PLACE[f][1] + i % 3 + 1}`; $("net").append(c); return c; }));
+function drawNet(facelets) { cells.forEach((c, i) => c.style.background = PAINT[facelets[i]]); }
+function drawPlan() {
+  $("plan").replaceChildren(...plan.turns.map(([colour, way], i) => { const s = el("span", i < plan.done ? "done" : i === plan.done && plan.now ? "now" : "", `${colour} ${WAY[way]}`); s.style.setProperty("--c", PAINT[NAMED[colour]]); return s; }));
+  $("plan").querySelector(".now")?.scrollIntoView({ block: "nearest" });
+}
+
+// --- the board ---
+const GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
+const squares = {}; let state = {}, selected = null, drag = null, shown = "";
+for (let rank = 8; rank >= 1; rank--) for (const file of "abcdefgh") {
+  const name = file + rank, sq = el("div"); sq.dataset.square = name; squares[name] = sq; $("board").append(sq);
+}
+function pieces(fen) {
+  const found = {}; fen.split(" ")[0].split("/").forEach((row, i) => { let f = 0;
+    for (const c of row) if (c > "0" && c < "9") f += +c; else found["abcdefgh"[f++] + (8 - i)] = c; });
+  return found;
+}
+function piece(c) { return el("span", "pc " + (c < "a" ? "w" : "b"), GLYPH[c.toLowerCase()] + "︎"); }
+function draw() {
+  if (state.asking !== "move") offered = null;
+  const on = state.fen ? pieces(offered?.fen || state.fen) : {}, legal = state.asking === "move" && !offered ? state.legal : {}, targets = legal[selected] || [];
+  const last = offered ? [offered.from, offered.to] : state.last_move;
+  for (const [name, sq] of Object.entries(squares)) {
+    const dark = ("abcdefgh".indexOf(name[0]) + +name[1]) % 2 === 1;
+    sq.className = ["sq", dark && "d", last?.includes(name) && "last", !offered && state.check === name && "check", legal[name] && "mine",
+                    selected === name && "sel", targets.includes(name) && "can", on[name] && "full"].filter(Boolean).join(" ");
+    sq.replaceChildren();
+    if (name[1] === "1") sq.append(el("i", "f", name[0])); if (name[0] === "a") sq.append(el("i", "r", name[1]));
+    if (on[name] && !(drag && drag.from === name && drag.moved)) sq.append(piece(on[name]));
+  }
+}
+async function act(request) {
+  const reply = await fetch("/act", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request), signal: AbortSignal.timeout(PATIENCE) }).catch(() => null);
+  shown = ""; await poll();                                     // the true state, also after a refusal
+  if (!reply?.ok) $("status").textContent = "That did not get through. " + $("status").textContent;
+}
+// A move waits on the page until the owner says yes: only then do the real pieces and Claude start.
+let offered = null;
+function play(from, to) {
+  selected = null;
+  if (state.asking !== "move" || !state.legal[from]?.includes(to)) return draw();
+  const on = pieces(state.fen), rows = [], piece = on[from];
+  on[to] = piece === "P" && to[1] === "8" ? "Q" : piece; delete on[from];
+  if (piece === "K" && from === "e1" && (to === "g1" || to === "c1")) { const [a, b] = to === "g1" ? ["h1", "f1"] : ["a1", "d1"]; on[b] = on[a]; delete on[a]; }
+  if (piece === "P" && from[0] !== to[0] && !pieces(state.fen)[to]) delete on[to[0] + from[1]];          // en passant
+  for (let r = 8; r >= 1; r--) rows.push([..."abcdefgh"].map(f => on[f + r] || "1").join(""));
+  offered = { from, to, fen: rows.join("/") }; draw(); status();
+}
+function takeBack() { offered = null; selected = null; draw(); status(); }
+async function sayYes() { if (!offered) return; const { from, to, fen } = offered; offered = null; state = { ...state, fen, legal: {}, asking: null, last_move: [from, to] }; draw(); status(); act({ do: "move", from, to }); }
+$("yes").onclick = sayYes; $("back").onclick = takeBack;
+window.addEventListener("keydown", e => { if (!offered) return; if (e.key === "Enter") { e.preventDefault(); sayYes(); } if (e.key === "Escape") takeBack(); });
+const squareAt = e => document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-square]")?.dataset.square;
+$("board").onpointerdown = e => {
+  const name = squareAt(e); if (!name || e.button || offered) return;
+  if (selected && state.legal?.[selected]?.includes(name)) return play(selected, name);
+  if (state.asking === "move" && state.legal[name]) { const was = selected; selected = name; drag = { from: name, was, x: e.clientX, y: e.clientY, moved: false }; }
+  else selected = null;
+  draw();
+};
+window.onpointermove = e => {
+  if (!drag) return;
+  if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) {
+    drag.moved = true; drag.ghost = piece(pieces(state.fen)[drag.from]); drag.ghost.id = "drag";
+    drag.ghost.style.fontSize = $("board").clientWidth * .102 + "px"; document.body.append(drag.ghost); draw();
+  }
+  if (drag.ghost) { drag.ghost.style.left = e.clientX + "px"; drag.ghost.style.top = e.clientY + "px"; }
+};
+window.onpointerup = e => {
+  if (!drag) return;
+  const d = drag, target = squareAt(e); drag = null; d.ghost?.remove();
+  if (d.moved && target && target !== d.from) play(d.from, target);
+  else { if (!d.moved && d.was === d.from) selected = null; draw(); }
+};
+window.onpointercancel = () => { drag?.ghost?.remove(); drag = null; draw(); };
+
+// --- status and buttons ---
+const END = { "1-0": "You won", "0-1": "Claude won", "1/2-1/2": "Draw", "black resigned": "Claude resigned. You won", quit: "Ended", solved: "Solved!" };
+const playing = () => !!(state.fen || state.game);
+function status() {
+  const ask = state.asking, busy = !!state.busy; let text;
+  if (away) text = "No connection to the game. Is play.sh running?";
+  else if (!playing()) text = "Replay";
+  else if (ask === "new") text = END[state.outcome] || "Game over";
+  else if (ask === "retry") text = "Claude stopped. Try again?";
+  else if (offered) text = `${offered.from} to ${offered.to}. Done?`;
+  else if (ask === "move") text = state.check ? "Check! Your move" : "Your move";
+  else if (ask === "scramble") text = "How hard should the scramble be?";
+  else if (busy) text = "Claude is " + (doing || "thinking");
+  else text = state.game ? "Getting the cube ready…" : "Setting the pieces…";
+  $("status").textContent = text; $("status").className = !ask && playing() && !away ? "busy" : "";
+  $("phase").textContent = away ? "not running" : !playing() ? "replay" : busy ? (doing || "thinking") : ask === "move" ? "your move" : ask ? "waiting for you" : "setting up"; $("phase").className = "pill" + (busy ? " on" : "");
+  $("clock").textContent = minutes(busy && turnBegan ? Date.now() / 1000 - turnBegan : turnTook || 0);
+  $("yes").hidden = $("back").hidden = !offered || away;
+  $("retry").hidden = ask !== "retry"; $("new").hidden = ask !== "new";
+  $("reset").hidden = away || !(ask === "move" || busy); $("quit").hidden = away || !playing() || !(ask === "move" || ask === "retry" || busy);
+  $("scrambles").hidden = away || ask !== "scramble";
+  if (state.scrambles && !$("scrambles").children.length) $("scrambles").append(...state.scrambles.map(n => { const b = el("button", "", n + " turns"); b.onclick = () => act({ do: "scramble", turns: n }); return b; }));
+}
+for (const id of ["retry", "new", "reset"]) $(id).onclick = () => act({ do: id });
+$("quit").onclick = () => { if (confirm(state.game ? "Stop Claude?" : "End this game?")) act({ do: "quit" }); };
+// Short questions, one at a time, and hardly any from a hidden tab: a browser allows six connections over all tabs.
+const PATIENCE = 4000; let run = null, seen = 0, asking = null;
+function poll() { return asking ??= ask().finally(() => asking = null); }
+async function ask() {
+  const reply = await fetch(`/poll?run=${encodeURIComponent(run ?? "")}&after=${seen}`, { signal: AbortSignal.timeout(PATIENCE) }).then(r => r.ok ? r.json() : null).catch(() => null);
+  if (!reply) { away = true; return status(); }
+  if (away || (run && reply.run !== run)) return location.reload();
+  run = reply.run; seen = reply.next; state = reply.state;
+  for (const e of reply.events) (on[e.kind] || (() => {}))(e);
+  document.body.classList.toggle("replay", !playing());
+  const cube = (state.game || run || "").startsWith("cube");
+  if (cube !== document.body.classList.contains("cube")) {
+    document.body.classList.toggle("cube", cube);
+    document.title = $("title").textContent = cube ? "Claude solves a cube" : "Claude plays chess";
+    $("new").textContent = cube ? "New scramble" : "New game"; $("quit").textContent = cube ? "Stop" : "End game";
+    $("reset").textContent = cube ? "Put cube back" : "Reset pieces"; $("reset").title = cube ? "Put the cube back in its cradle, stickers unchanged" : $("reset").title;
+  }
+  const key = JSON.stringify([state.fen, state.asking, state.last_move]);
+  if (key !== shown && !drag) { shown = key; if (state.asking !== "move") selected = null; draw(); }
+  status();
+}
+async function film(name) {
+  const img = $("cam-" + name); let count = 0, url = null;
+  for (;;) {
+    if (document.hidden || away || !playing() || !(img.offsetParent)) { await new Promise(r => setTimeout(r, 400)); continue; }
+    const reply = await fetch(`/live/${name}?after=${count}`, { signal: AbortSignal.timeout(PATIENCE) }).catch(() => null);
+    if (reply?.status === 200) {
+      count = +reply.headers.get("X-Frame"); const old = url; url = URL.createObjectURL(await reply.blob());
+      img.src = url; if ($("zoom").firstChild.dataset.live === name) $("zoom").firstChild.src = url;
+      if (old) setTimeout(() => URL.revokeObjectURL(old), 1000);
+    } else await new Promise(r => setTimeout(r, 300));
+  }
+}
+for (const name of ["scene", "wrist", "left_live", "right_live"]) film(name);
+draw(); poll(); let beat = 0; setInterval(() => { if (!document.hidden || ++beat % 6 === 0) poll(); }, 500);
+document.addEventListener("visibilitychange", () => document.hidden || poll());
+</script>
+</body>
+</html>

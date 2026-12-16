@@ -1,0 +1,6 @@
+[submodule "third_party/reBotArmController_ROS2"]
+	path = third_party/reBotArmController_ROS2
+	url = https://github.com/Seeed-Projects/reBotArmController_ROS2
+[submodule "third_party/reBot-Isaacsim"]
+	path = third_party/reBot-Isaacsim
+	url = https://github.com/Seeed-Projects/reBot-Isaacsim

@@ -1,0 +1,14 @@
+ros2_ws/build/
+ros2_ws/install/
+ros2_ws/log/
+recordings/
+.pydeps/
+.superpowers/
+__pycache__/
+*.pyc
+.env
+.buildtools/
+sim/assets/generated/
+*.egg-info/
+docs/
+.pytest_cache/

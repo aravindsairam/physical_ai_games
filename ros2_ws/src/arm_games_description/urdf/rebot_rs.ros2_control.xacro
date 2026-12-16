@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- Commands and states travel as JointState topics to and from Isaac Sim. -->
+  <xacro:macro name="topic_joint" params="name">
+    <joint name="${name}">
+      <command_interface name="position"/>
+      <state_interface name="position">
+        <param name="initial_value">0.0</param>
+      </state_interface>
+      <state_interface name="velocity">
+        <param name="initial_value">0.0</param>
+      </state_interface>
+    </joint>
+  </xacro:macro>
+
+  <xacro:macro name="rebot_rs_ros2_control" params="name prefix:='' commands_topic:=/isaac_joint_commands states_topic:=/isaac_joint_states">
+    <ros2_control name="${name}" type="system">
+      <hardware>
+        <plugin>topic_based_ros2_control/TopicBasedSystem</plugin>
+        <param name="joint_commands_topic">${commands_topic}</param>
+        <param name="joint_states_topic">${states_topic}</param>
+      </hardware>
+      <xacro:topic_joint name="${prefix}joint1"/>
+      <xacro:topic_joint name="${prefix}joint2"/>
+      <xacro:topic_joint name="${prefix}joint3"/>
+      <xacro:topic_joint name="${prefix}joint4"/>
+      <xacro:topic_joint name="${prefix}joint5"/>
+      <xacro:topic_joint name="${prefix}joint6"/>
+      <xacro:topic_joint name="${prefix}gripper_joint1"/>
+      <xacro:topic_joint name="${prefix}gripper_joint2"/>
+    </ros2_control>
+  </xacro:macro>
+</robot>

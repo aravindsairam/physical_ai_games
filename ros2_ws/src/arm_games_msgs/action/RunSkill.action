@@ -1,0 +1,7 @@
+string name
+string args_json
+---
+bool ok
+string message
+---
+string stage
