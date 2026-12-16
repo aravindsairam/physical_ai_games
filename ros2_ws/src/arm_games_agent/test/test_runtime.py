@@ -30,3 +30,11 @@ def test_the_program_closes_when_told_to(how):
             assert "closed by the keyboard" in program.stdout.read()
     finally:
         program.kill()
+
+
+def test_a_dropped_network_is_noticed_quickly(monkeypatch):
+    """A long answer may take minutes, but opening the connection may not."""
+    from arm_games_agent.runtime import claude_client
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    client = claude_client()
+    assert client.timeout.connect <= 10 and client.timeout.read >= 200 and client.max_retries >= 2
