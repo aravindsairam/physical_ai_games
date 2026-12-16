@@ -5,10 +5,11 @@ from arm_games_skills.world_client import WorldError
 
 from .chess_moves import parse_move, white_move_to_world_commands
 from .chess_prompt import build_turn_message
-from .claude_loop import ClaudeLoop
+from .claude_loop import ClaudeLoop, TurnResult
 from .console import ASK_MOVE, ASK_RETRY
 
 NOT_LEGAL = "not a legal move, try again"
+MAX_ARBITER_RESETS = 3          # in one turn, before the owner is asked: each one starts a new paid conversation
 HELP = ("Type white's move (e4, Nf3, exd5, O-O, a8=Q or e2e4). Also: reset puts the pieces back on their "
         "official squares, quit ends the game. Both also work while Claude is moving.")
 
@@ -41,8 +42,11 @@ class ChessGame:
         """False, with nothing changed, if the text is not a move we can play."""
         board = self._referee.board
         try:
-            commands = white_move_to_world_commands(board, parse_move(board, text))
+            move = parse_move(board, text)
+            commands = white_move_to_world_commands(board, move)
         except ValueError:
+            return False
+        if not self._referee.has_queen_for(move):
             return False
         self._sheet_before_white = self._referee.score_sheet()
         self._referee.push_white(text)
@@ -57,6 +61,7 @@ class ChessGame:
 
     def play_black(self) -> None:
         """Run Claude's turn, again from the top after a reset, until it is accepted or the game stops."""
+        called = 0                              # how often Claude has called the arbiter this turn
         while True:
             self._backend.start_turn()
             self._referee.forget_announcement()
@@ -72,9 +77,17 @@ class ChessGame:
                 self._interrupt.active = False
             if self._interrupt.quit or self._backend.resigned:
                 return
+            if self._interrupt.reset:           # the owner pressed the button
+                self.reset_board()
+                continue
+            if self._backend.reset_requested:
+                called += 1
+                if called > MAX_ARBITER_RESETS:
+                    result = TurnResult("too_many_resets", result.tool_calls, "Claude keeps asking for a reset")
             if result.status != "ended":
                 if not self._pause(result):
                     return
+                called = 0
                 self.reset_board()
             elif self._backend.reset_requested:
                 self.reset_board()

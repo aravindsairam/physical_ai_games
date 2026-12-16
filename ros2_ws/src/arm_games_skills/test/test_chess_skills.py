@@ -117,12 +117,19 @@ def test_reset_empties_the_hand_and_goes_home():
     assert s.holding is None
     assert m.calls[0][0] == "grip" and m.calls[0][1] > 0.02 and m.calls[-1] == ("named", "ready")
 
-def test_only_a_new_game_empties_the_tray():
+def test_a_reset_empties_the_tray():
+    """The pieces are all put back, so every slot is free again."""
     s, m = make()
-    grab(s, m); s.discard(); s.reset(); grab(s, m); m.calls.clear(); s.discard()
+    grab(s, m); s.discard(); grab(s, m); m.calls.clear(); s.discard()
     assert m.calls[0][1][:2] == pytest.approx(G.tray_slot(1)[:2])
-    s.reset(new_game=True); grab(s, m); m.calls.clear(); s.discard()
+    s.reset(); grab(s, m); m.calls.clear(); s.discard()
     assert m.calls[0][1][:2] == pytest.approx(G.tray_slot(0)[:2])
+
+def test_a_reset_forgets_the_last_picture():
+    s, m = make()
+    at = pointing_at(s, m, "e7")
+    s.reset()
+    assert s.pick(**at, piece="pawn") == SkillResult(False, LOOK_FIRST)
 
 def test_home_failure_is_reported():
     s, m = make()

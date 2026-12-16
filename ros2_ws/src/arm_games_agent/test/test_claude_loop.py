@@ -168,3 +168,14 @@ def test_thinking_is_logged_and_sent_back_unchanged(tmp_path):
     make_loop(fake, tmp_path).run_turn(GO)
     assert [e["text"] for e in events(tmp_path) if e["kind"] == "thinking"] == ["The e2 pawn is gone, so e4."]
     assert fake.calls[1]["messages"][1]["content"][:2] == [silent, thought]
+
+
+def test_a_stop_is_noticed_before_the_next_paid_call(tmp_path):
+    stopped = []
+    fake = FakeClient([call(1, "look", view="top"), call(2, "end_turn")])
+    tools = [spec("look", lambda a: stopped.append(1) or ToolOutput("seen"))]
+    loop = ClaudeLoop(fake, model="claude-opus-5-5", effort="high", max_tokens=16000, system="s", tools=tools,
+                      max_tool_calls=40, events=EventLog(tmp_path), spend=SpendTracker(PRICES, 100.0),
+                      should_stop=lambda: bool(stopped))
+    assert loop.run_turn(GO) == TurnResult("interrupted", 1)
+    assert len(fake.calls) == 1

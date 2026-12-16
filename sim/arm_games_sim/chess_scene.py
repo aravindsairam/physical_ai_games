@@ -174,8 +174,14 @@ class ChessScene:
             done(False, "only queen promotion is supported")
             return
         pawn = self._piece_on(args["square"])
+        positions, _ = self._bodies.poses()
+        queens = [self._bodies.index(i) for i, kind in self._inventory if kind == "Q"]
+        free = [q for q in queens if self._geom.square_at(*positions[q][:2]) is None]
+        if not free:
+            done(False, "both white queens are on the board")
+            return
         x, y, z = self._geom.square_center(args["square"])
-        self._bodies.teleport([pawn, self._bodies.index("Q_spare")], [self._box_spot(15), (x, y, z + DROP)])
+        self._bodies.teleport([pawn, free[-1]], [self._box_spot(15), (x, y, z + DROP)])
         done(True, "")
 
     # --- helpers -----------------------------------------------------------

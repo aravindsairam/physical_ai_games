@@ -6,7 +6,7 @@ from arm_games_agent.chess_backend import RealChessBackend
 from arm_games_agent.chess_game import ChessGame
 from arm_games_agent.chess_referee import ChessReferee
 from arm_games_agent.claude_loop import TurnResult
-from arm_games_agent.console import Interrupt
+from arm_games_agent.console import ASK_RETRY, Interrupt
 from arm_games_skills.world_client import WorldError
 
 
@@ -210,3 +210,40 @@ def test_a_failed_glide_falls_back_to_resetting_the_board():
 def test_other_endings_pause_too(status):
     game, f = make_game(lines=["e4", "quit"], black_turns=[TurnResult(status, 40)])
     assert game.run() == "quit" and "paused" in f.events.kinds()
+
+
+def interrupted_by(word):
+    def play(f):
+        setattr(f.interrupt, word, True)
+        return TurnResult("interrupted", 1)
+    return play
+
+
+def test_owner_reset_between_calls_puts_the_board_back_without_asking():
+    game, f = make_game(lines=["e4", "quit"], black_turns=[interrupted_by("reset"), accepted_turn("e5")])
+    assert game.run() == "quit"
+    assert game.resets == 1 and f.prompts.count(ASK_RETRY) == 0
+
+
+def test_owner_quit_between_calls_ends_the_game():
+    game, f = make_game(lines=["e4"], black_turns=[interrupted_by("quit")])
+    assert game.run() == "quit" and game.resets == 0
+
+
+def test_claude_cannot_call_the_arbiter_for_ever():
+    """Each reset starts a new paid conversation, so after a few the owner is asked."""
+    game, f = make_game(lines=["e4", "retry", "quit"], black_turns=[arbiter_turn()] * 4 + [accepted_turn("e5")])
+    assert game.run() == "quit"
+    assert f.prompts.count(ASK_RETRY) == 1 and f.loops_made == 5
+    paused = [e for e in f.events.emitted if e["kind"] == "paused"]
+    assert len(paused) == 1 and paused[0]["status"] == "too_many_resets"
+
+
+WHITE_HAS_TWO_QUEENS = "4k3/P7/8/8/8/8/8/Q2QK3 w - - 0 1"
+
+
+def test_white_cannot_promote_when_both_queens_are_on_the_board():
+    game, f = make_game(lines=[])
+    f.referee.board = chess.Board(WHITE_HAS_TWO_QUEENS)
+    assert game.play_white("a8=Q") is False
+    assert f.world.sent == []

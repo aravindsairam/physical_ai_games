@@ -9,12 +9,13 @@ from rclpy.executors import ExternalShutdownException, MultiThreadedExecutor
 from rclpy.parameter import Parameter
 from rclpy.signals import SignalHandlerOptions
 
-NO_KEY = "Set ANTHROPIC_API_KEY (or run: ant auth login) before starting a game."
+NO_KEY = "There is no Claude API key. Put it in ~/.config/arm_games/api_key (see the README) and start again."
+PATIENCE_S = 300.0              # longer than the longest normal answer; the library would wait ten minutes, three times
 
 
 def claude_client() -> anthropic.Anthropic:
     """The API client, or a clear exit when there is no credential."""
-    client = anthropic.Anthropic()
+    client = anthropic.Anthropic(timeout=PATIENCE_S, max_retries=1)
     if not (client.api_key or client.auth_token or client.credentials):
         sys.exit(NO_KEY)
     return client

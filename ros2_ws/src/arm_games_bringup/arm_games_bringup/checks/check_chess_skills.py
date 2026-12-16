@@ -21,7 +21,7 @@ def body(node):
     def expect(result, wanted):
         require(result == wanted, f"got {result}, wanted {wanted}")
 
-    require(skills.run("reset", new_game=True).ok, "reset failed")
+    require(skills.run("reset").ok, "reset failed")
     world.send("set_position", fen=START_FEN)
     time.sleep(1.0)
     point = Pointer(MotionClient(node), skills, geom)

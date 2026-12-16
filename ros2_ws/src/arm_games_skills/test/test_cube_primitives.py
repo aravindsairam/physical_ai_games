@@ -2,7 +2,7 @@ import math
 
 import pytest
 from arm_games_skills.cube_poses import grip_pose, rolled
-from arm_games_skills.cube_primitives import DONE, fetch, regrip, turn_layer
+from arm_games_skills.cube_primitives import DONE, LOST, fetch, regrip, turn_layer
 from arm_games_skills.pick_place import NO_REACH, NOTHING, SkillResult
 from arm_games_skills.poses import rotate_vector, top_down_quat
 from cube_fakes import RIG, two_arms
@@ -167,3 +167,9 @@ def test_fetch_that_cannot_reach_the_cradle_puts_the_cube_back_on_the_table():
     after = [e[1:] for e in log[closed + 1:]]
     assert after[2][0] == "move" and after[2][1] == pytest.approx((-0.18, -0.15, -0.1315))
     assert after[3] == ("grip", RIG.open_to) and after[-1] == ("named", "ready")
+
+
+def test_a_cube_that_slips_out_in_the_air_is_not_done():
+    for result, log in (regripped(1, lose_it=True), fetched(lose_it=True)):
+        assert result == SkillResult(False, LOST)
+        assert log[-1] == ("left", "named", "ready")

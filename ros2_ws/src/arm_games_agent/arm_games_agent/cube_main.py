@@ -37,7 +37,8 @@ def play_one(table: Table) -> None:
     backend = RealCubeBackend(skills=table.skills, camera=table.camera, world=table.world, events=events,
                               interrupt=interrupt)
     make_loop = make_loop_factory(table, system=CUBE_SYSTEM_PROMPT, tools=build_cube_tools(backend),
-                                  max_tool_calls=table.cfg["cube"]["max_tool_calls"], events=events, spend=spend)
+                                  max_tool_calls=table.cfg["cube"]["max_tool_calls"], events=events, spend=spend,
+                                  should_stop=lambda: interrupt.quit)     # putting the cube back does not end the run
     events.emit("game_start", model=claude["model"])
     table.run, table.view = events.directory, view
     ready = table.skills.run("reset", timeout_s=120.0)

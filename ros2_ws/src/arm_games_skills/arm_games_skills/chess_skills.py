@@ -93,12 +93,11 @@ class ChessSkills:
             return SkillResult(False, ALREADY_HOLDING)
         return self._pick(self._geom.spare_queen, "q")
 
-    def reset(self, new_game: bool = False) -> SkillResult:
-        """After the pieces were put back for us: an empty hand, and an empty tray for a new game."""
+    def reset(self) -> SkillResult:
+        """When the pieces are put back for us: an empty hand and an empty tray."""
         self._motion.set_gripper(FULLY_OPEN)
-        self.holding = None
-        if new_game:
-            self._discarded = 0
+        self.holding = self._picture = None
+        self._discarded = 0
         return self.home()
 
     def _spot_at(self, column, row) -> tuple[float, float] | None:

@@ -15,7 +15,7 @@ ORDER = [f + r for r in "18273645" for f in "ahbgcfde"]
 
 def body(node):
     world, skills, camera = WorldClient(node), SkillClient(node), CameraClient(node, settle_s=1.5)
-    require(skills.run("reset", new_game=True).ok, "reset failed")
+    require(skills.run("reset").ok, "reset failed")
     world.send("set_position", fen=START_FEN)
     time.sleep(1.0)
     before = {o["id"]: o["xyz"] for o in world.objects()}

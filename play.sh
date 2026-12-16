@@ -17,6 +17,12 @@ for word in "$@"; do
   esac
 done
 
+if [ ! -f ros2_ws/install/setup.bash ]; then echo "Run ./build.sh first."; exit 1; fi
+# Checks the key and the model before the slow part. It does not call Claude.
+python3 -c "from arm_games_agent.table import check_ready; check_ready()" || exit 1
+# Held until everything, the simulator included, has closed. Two games at once would share one robot.
+exec 9> "$LOGS/lock"
+if ! flock -n 9; then echo "A game is already running or still closing. Close it first."; exit 1; fi
 if curl -s -o /dev/null -m 2 "$URL"; then echo "Something is already running at $URL. Close it first."; exit 1; fi
 
 SIM= ROS=

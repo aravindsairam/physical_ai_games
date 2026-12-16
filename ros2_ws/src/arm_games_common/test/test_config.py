@@ -10,7 +10,8 @@ ROOT = Path(__file__).resolve().parents[4]
 def test_load_config_from_env_root(monkeypatch, tmp_path):
     monkeypatch.setenv("ARM_GAMES_ROOT", str(ROOT))
     monkeypatch.chdir(tmp_path)
-    assert load_config()["claude"]["model"] == "claude-opus-5-5"
+    claude = load_config()["claude"]
+    assert claude["model"] in claude["prices_usd_per_mtok"]
 
 
 def test_root_is_found_from_a_subfolder(monkeypatch):

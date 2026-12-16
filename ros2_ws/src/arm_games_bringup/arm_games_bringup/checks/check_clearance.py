@@ -5,14 +5,13 @@ import time
 from arm_games_common.chess_layout import START_FEN
 from arm_games_common.config import load_config
 from arm_games_common.geometry import BoardGeometry
+from arm_games_skills.chess_skills import OPEN_MARGIN, RELEASE_GAP
 from arm_games_skills.motion import MotionClient
 from arm_games_skills.pick_place import pick_at, place_at
 from arm_games_skills.workcell import add_chess_workcell
 from arm_games_skills.world_client import WorldClient
 
 from .common import require, run_check
-
-RELEASE_GAP, OPEN_MARGIN = 0.001, 0.012
 
 
 def body(node):

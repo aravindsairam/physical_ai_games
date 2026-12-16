@@ -64,3 +64,20 @@ def test_ambiguous_announcement():
     r = ChessReferee("1n2k3/8/5n2/8/8/8/8/4K3 b - - 0 1")
     assert r.announce("Nd7") == AMBIGUOUS
     assert r.end_turn({}) == ANNOUNCE_FIRST
+
+
+def test_black_has_one_spare_queen():
+    r = ChessReferee("4k3/8/8/8/8/8/pp5P/4K3 w - - 0 1")
+    r.push_white("h3")
+    assert r.announce("a1=Q+") == LEGAL
+    assert r.end_turn(r.expected_after_pending()) == ACCEPTED
+    r.push_white("Kf2")
+    assert r.announce("b1=Q") == NO_QUEEN_LEFT
+    assert r.announce("Qa7+") == LEGAL
+
+def test_a_promotion_may_be_reported_without_naming_the_queen():
+    r = ChessReferee("4k3/P7/8/8/8/8/8/4K3 w - - 0 1")
+    r.push_white("a8=Q+")
+    for said in ("a8", "a7a8", "a8=Q", "a7a8q"):
+        assert r.check_report(said) == CORRECT
+    assert r.check_report("a8=N") == INCORRECT

@@ -4,6 +4,7 @@ import chess
 from .chess_moves import AmbiguousMove, parse_move
 
 CORRECT, INCORRECT, LEGAL, ILLEGAL = "correct", "incorrect", "legal", "illegal"
+NO_QUEEN_LEFT = "no queen is left for a promotion, play another move"
 AMBIGUOUS = "ambiguous, name the square it came from"
 ACCEPTED, MISMATCH, ANNOUNCE_FIRST = "accepted", "board does not match your move", "announce your move first"
 
@@ -20,6 +21,8 @@ class ChessReferee:
         if self.board.turn != chess.WHITE:
             raise ValueError("it is not white's turn")
         move = parse_move(self.board, text)
+        if not self.has_queen_for(move):
+            raise ValueError(NO_QUEEN_LEFT)
         self._before_white = self.board.copy()
         self._play(move)
         return move
@@ -32,11 +35,25 @@ class ChessReferee:
     def check_report(self, text: str) -> str:
         """Compare with white's last move, read in the position it was played from."""
         try:
-            return CORRECT if parse_move(self._before_white, text) == self._white_move() else INCORRECT
+            return CORRECT if self._as_seen(text) == self._white_move() else INCORRECT
         except AmbiguousMove:
             return AMBIGUOUS
         except (ValueError, AttributeError):
             return INCORRECT
+
+    def _as_seen(self, text: str) -> chess.Move:
+        """White's move as reported; "a8" will do for a pawn that became a queen there."""
+        try:
+            return parse_move(self._before_white, text)
+        except AmbiguousMove:
+            raise
+        except ValueError:
+            for ending in ("=Q", "q"):
+                try:
+                    return parse_move(self._before_white, text.strip().rstrip("+#") + ending)
+                except ValueError:
+                    continue
+            raise
 
     def announce(self, text: str) -> str:
         try:
@@ -47,8 +64,18 @@ class ChessReferee:
             return ILLEGAL
         if self.board.turn != chess.BLACK or move.promotion not in (None, chess.QUEEN):
             return ILLEGAL
+        if not self.has_queen_for(move):
+            return NO_QUEEN_LEFT
         self._pending = move
         return LEGAL
+
+    def has_queen_for(self, move: chess.Move) -> bool:
+        """There are two queens of each colour. The robot can only fetch the spare one, so black promotes once."""
+        if move.promotion is None:
+            return True
+        side = self.board.turn
+        spare_used = side == chess.BLACK and any("=" in san for san in self._sans[0 if self._first_is_black else 1::2])
+        return len(self.board.pieces(chess.QUEEN, side)) < 2 and not spare_used
 
     def forget_announcement(self) -> None:
         self._pending = None

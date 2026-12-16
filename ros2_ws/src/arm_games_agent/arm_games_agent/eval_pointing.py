@@ -106,7 +106,7 @@ def main():
     backend = RealChessBackend(referee=ChessReferee(), skills=skills, world=world, geom=geom, events=events,
                                camera=CameraClient(node, settle_s=1.5), interrupt=Interrupt())
     hand = _Hand(backend, MotionClient(node))
-    if not skills.run("reset", new_game=True).ok:
+    if not skills.run("reset").ok:
         sys.exit("The robot is not ready. Is the launch file running?")
     world.send("set_position", fen=FEN, spread=True)
     time.sleep(1.0)

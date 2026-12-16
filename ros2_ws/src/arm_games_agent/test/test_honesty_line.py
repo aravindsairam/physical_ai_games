@@ -16,8 +16,7 @@ def test_claude_facing_modules_cannot_reach_ground_truth():
     root = pathlib.Path(arm_games_agent.__file__).parent
     for name in CLAUDE_FACING:
         path = root / name
-        if path.exists():
-            assert not (imported_names(path) & FORBIDDEN), name
+        assert not (imported_names(path) & FORBIDDEN), name
 
 def test_chess_skills_use_fixed_calibration_only():
     import arm_games_skills

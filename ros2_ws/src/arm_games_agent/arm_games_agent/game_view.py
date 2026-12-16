@@ -13,7 +13,7 @@ class GameView:
         board = self._referee.board
         legal = {}
         if board.turn == chess.WHITE:
-            for move in board.legal_moves:
+            for move in filter(self._referee.has_queen_for, board.legal_moves):
                 targets = legal.setdefault(chess.square_name(move.from_square), set())
                 targets.add(chess.square_name(move.to_square))
         last = board.move_stack[-1] if board.move_stack else None

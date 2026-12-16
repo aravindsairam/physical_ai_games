@@ -1,7 +1,7 @@
 """Commands to, and ground truth from, the simulated world.
 
-Claude-facing modules and the chess skills must not import this (see the honesty
-line in the design document).
+Claude-facing modules and the skills must not import this: Claude and the robot have to
+manage with what the cameras and the gripper tell them.
 """
 import itertools
 import threading

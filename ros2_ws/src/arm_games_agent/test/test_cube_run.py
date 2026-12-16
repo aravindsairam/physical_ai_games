@@ -74,6 +74,14 @@ def test_owner_quits_while_claude_works():
     assert run.run(STATE) == "quit"
 
 
+def test_a_stop_between_calls_ends_the_run():
+    def stopped(backend, f):
+        f.interrupt.quit = True
+        return TurnResult("interrupted", 2)
+    run, f = make_run(conversations=[stopped])
+    assert run.run(STATE) == "quit"
+
+
 def test_prompt_names_every_tool_side_and_colour():
     for word in ["look", "fetch_cube", "roll_cube", "solve_cube", "tell_robot", "turn_face", "declare_solved", "ask_for_help", "say",
                  "white", "red", "green", "yellow", "orange", "blue", "left", "right", "front", "back", "clockwise"]:

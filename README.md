@@ -14,9 +14,11 @@ Uses Claude Opus 5.5, Isaac Sim, ROS 2, MoveIt 2 and simulated Seeed reBot Arm B
 
 ## Set up
 
-You need Ubuntu 22.04, an NVIDIA graphics card, Isaac Sim 6.2 in `~/isaacsim`, ROS 2 Humble with MoveIt 2 and `topic_based_ros2_control`, and a [Claude API key](https://platform.claude.com).
+You need Ubuntu 22.04, an NVIDIA graphics card, Isaac Sim 6.2 in `~/isaacsim`, ROS 2 Humble, and a [Claude API key](https://platform.claude.com).
 
 ```bash
+sudo apt install ros-humble-desktop ros-humble-moveit ros-humble-ros2-control ros-humble-ros2-controllers \
+  ros-humble-topic-based-ros2-control python3-colcon-common-extensions python3-pip
 git submodule update --init
 python3 -m pip install --target .pydeps -r requirements.txt
 ./build.sh
@@ -49,7 +51,7 @@ If Claude stops, for example when the network drops, press **Try again**. Every 
 
 ## Settings
 
-In `config/arm_games.yaml` you can change which Claude model plays (`claude.model`) and how much a game may cost before it pauses (`claude.spend_cap_usd`, 15 dollars by default).
+In `config/arm_games.yaml` you can change which Claude model plays (`claude.model`, which also needs its prices in the list below it) and how much a game may cost before it pauses (`claude.spend_cap_usd`, 15 dollars by default).
 
 ## If something goes wrong
 
@@ -75,10 +77,8 @@ ros2 run arm_games_bringup check_cube_turns --turns 6    # cube
 ros2 run arm_games_bringup check_chess_skills            # chess
 ```
 
-The unit tests need no simulator. Run them one package at a time:
+The unit tests need no simulator:
 
 ```bash
-source env.sh
-for part in common skills agent; do python3 -m pytest ros2_ws/src/arm_games_$part/test -q; done
-python3 -m pytest sim/tests -q
+./test.sh
 ```

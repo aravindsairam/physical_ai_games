@@ -30,7 +30,7 @@ class ToolSpec:
 
 @dataclass(frozen=True)
 class TurnResult:
-    status: str        # "ended", "cap_reached", "refused", "spend_cap", "api_error", "stopped_without_ending"
+    status: str        # "ended", "cap_reached", "refused", "spend_cap", "api_error", "stopped_without_ending", "interrupted"
     tool_calls: int
     detail: str = field(default="", compare=False)      # for the owner, never for Claude
 
@@ -44,10 +44,12 @@ class ClaudeLoop:
     """The history only ever grows: earlier messages are never edited or dropped."""
 
     def __init__(self, client, *, model: str, effort: str, max_tokens: int, system: str,
-                 tools: list[ToolSpec], max_tool_calls: int, events: EventLog, spend: SpendTracker):
+                 tools: list[ToolSpec], max_tool_calls: int, events: EventLog, spend: SpendTracker,
+                 should_stop: Callable[[], bool] = lambda: False):
+        """should_stop is asked before every call to the API, as each one costs money."""
         self._client, self._model, self._events, self.spend = client, model, events, spend
         self._tools = {t.name: t for t in tools}
-        self._max_tool_calls = max_tool_calls
+        self._max_tool_calls, self._should_stop = max_tool_calls, should_stop
         self._messages = []
         self._request = dict(
             model=model, max_tokens=max_tokens, system=system,
@@ -60,6 +62,8 @@ class ClaudeLoop:
         self._say(user_content)
         calls = nudges = 0
         while True:
+            if self._should_stop():
+                return TurnResult("interrupted", calls)
             try:
                 response = self._client.beta.messages.create(messages=self._messages, **self._request)
             except anthropic.APIError as error:

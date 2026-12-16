@@ -24,7 +24,7 @@ def body(node):
     pieces = lambda: {o["id"]: o for o in world.objects(max_age_s=5.0)}
     off = lambda piece, square: math.dist(piece["xyz"], geom.square_center(square))
     skills = SkillClient(node)
-    require(skills.run("reset", new_game=True).ok and skills.run("look_at", where="board").ok, "cannot look at the board")
+    require(skills.run("reset").ok and skills.run("look_at", where="board").ok, "cannot look at the board")
 
     world.send("set_position", fen=START_FEN)
     time.sleep(1.5)                             # let the pieces settle

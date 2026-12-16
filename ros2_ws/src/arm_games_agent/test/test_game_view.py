@@ -74,3 +74,10 @@ def test_the_outcome_is_shown_once_the_game_is_over():
     assert view.state()["outcome"] is None
     view.outcome = "black resigned"
     assert view.state()["outcome"] == "black resigned"
+
+
+def test_a_promotion_without_a_queen_left_is_not_offered():
+    view, _, _ = make("4k3/P7/8/8/8/8/8/Q2QK3 w - - 0 1")
+    assert "a7" not in view.state()["legal"]
+    view, _, _ = make("4k3/P7/8/8/8/8/8/3QK3 w - - 0 1")
+    assert view.state()["legal"]["a7"] == ["a8"]

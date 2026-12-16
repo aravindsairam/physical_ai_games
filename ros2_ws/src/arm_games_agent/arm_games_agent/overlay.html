@@ -21,6 +21,7 @@
   #phase.on { color: var(--accent); border-color: var(--accent); }
   header button { background: #242932; border: 1px solid var(--line); border-radius: 9px; padding: 8px 16px; } header button:hover { background: #2e343f; }
   header button.main { background: var(--accent); border-color: var(--accent); color: #1a0f0a; font-weight: 600; }
+  header button:disabled { opacity: .45; cursor: default; }
   header #quit { border-color: #8a4238; color: var(--bad); background: none; }
 
   .cam { position: relative; overflow: hidden; aspect-ratio: 16/9; flex: none; background: var(--deep); cursor: zoom-in; }
@@ -286,6 +287,7 @@ function status() {
   else if (offered) text = `${offered.from} to ${offered.to}. Done?`;
   else if (ask === "move") text = state.check ? "Check! Your move" : "Your move";
   else if (ask === "scramble") text = "How hard should the scramble be?";
+  else if (state.stopping) text = state.stopping === "quit" ? "Stopping after this action…" : "Putting things back after this action…";
   else if (busy) text = "Claude is " + (doing || "thinking");
   else text = state.game ? "Getting the cube ready…" : "Setting the pieces…";
   $("status").textContent = text; $("status").className = !ask && playing() && !away ? "busy" : "";
@@ -294,6 +296,7 @@ function status() {
   $("yes").hidden = $("back").hidden = !offered || away;
   $("retry").hidden = ask !== "retry"; $("new").hidden = ask !== "new";
   $("reset").hidden = away || !(ask === "move" || busy); $("quit").hidden = away || !playing() || !(ask === "move" || ask === "retry" || busy);
+  $("quit").disabled = state.stopping === "quit"; $("reset").disabled = !!state.stopping;
   $("scrambles").hidden = away || ask !== "scramble";
   if (state.scrambles && !$("scrambles").children.length) $("scrambles").append(...state.scrambles.map(n => { const b = el("button", "", n + " turns"); b.onclick = () => act({ do: "scramble", turns: n }); return b; }));
 }

@@ -28,7 +28,7 @@ class CubeSkills:
     SKILLS = ("home", "look_at", "fetch_cube", "know_cube", "roll_cube", "turn_face", "reset")
 
     def __init__(self, arms: dict, rig: CubeRig, *, mechanism):
-        """mechanism(name, **args) frees and locks a layer of the simulated cube; see the design's section 10.1."""
+        """mechanism(name, **args) frees and locks a layer of the simulated cube."""
         self._arms, self._rig, self._mechanism = arms, rig, mechanism
         self._known: Orientation | None = None
 

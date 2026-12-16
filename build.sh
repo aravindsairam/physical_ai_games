@@ -3,8 +3,8 @@
 # Python packages instead of copying them, so a private copy is used for the build only.
 set -e
 cd "$(dirname "${BASH_SOURCE[0]}")"
-if [ ! -d .buildtools/setuptools ]; then
-  python3 -m pip install -q --target .buildtools "setuptools==79.0.1" 2>/dev/null
+if [ ! -d .buildtools/packaging ]; then
+  python3 -m pip install -q --upgrade --target .buildtools "setuptools==79.0.1" "packaging==25.0"
 fi
 source /opt/ros/humble/setup.bash
 cd ros2_ws

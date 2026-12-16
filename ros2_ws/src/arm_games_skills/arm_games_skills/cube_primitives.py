@@ -10,7 +10,7 @@ from .cube_poses import OTHER, choose_preroll, grip_pose, rolled
 from .pick_place import NO_REACH, NOTHING, SkillResult
 from .poses import top_down_quat
 
-DONE = "done"
+DONE, LOST = "done", "the cube slipped out of the gripper"
 GRIP_TOLERANCE = 0.004          # a good grip measures the cube's width, give or take this
 
 
@@ -49,6 +49,11 @@ def _must(ok: bool) -> None:
 def _close(arm, rig: CubeRig) -> None:
     if abs(arm.set_gripper(0.0) - rig.size) > GRIP_TOLERANCE:
         raise _Trouble(NOTHING)
+
+
+def _still_held(arm, rig: CubeRig) -> None:
+    if abs(arm.gripper_opening() - rig.size) > GRIP_TOLERANCE:
+        raise _Trouble(LOST)
 
 
 class _Grip:
@@ -96,6 +101,7 @@ class _Grip:
         _must(self._line(self._n, self._rig.lift))
 
     def lower_cube(self) -> None:
+        _still_held(self._arm, self._rig)
         _must(self._line(self._n))
 
     def leave(self) -> None:

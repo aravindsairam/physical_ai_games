@@ -27,12 +27,13 @@ def play_one(table: Table) -> None:
                                geom=BoardGeometry.from_config(table.cfg), events=events, interrupt=interrupt)
 
     make_loop = make_loop_factory(table, system=SYSTEM_PROMPT, tools=build_chess_tools(backend),
-                                  max_tool_calls=claude["max_tool_calls_per_turn"], events=events, spend=spend)
+                                  max_tool_calls=claude["max_tool_calls_per_turn"], events=events, spend=spend,
+                                  should_stop=lambda: interrupt.quit or interrupt.reset)
 
     events.emit("game_start", model=claude["model"])
     table.run, table.view = events.directory, view
     say("Setting up the board...")
-    ready = table.skills.run("reset", new_game=True)
+    ready = table.skills.run("reset")
     if not ready.ok:
         raise SystemExit(f"The robot is not ready: {ready.message}. Is the launch file running?")
     table.world.send("set_position", fen=referee.board.fen())

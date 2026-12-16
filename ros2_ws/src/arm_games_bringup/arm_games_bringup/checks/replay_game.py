@@ -32,7 +32,7 @@ def body(node):
         return point.pick(on_square, args["piece"], error_m=POINTING_ERROR_M * math.sqrt(rng.random()),
                           direction=rng.uniform(0, 2 * math.pi))
 
-    require(skills.run("reset", new_game=True).ok, "reset failed")
+    require(skills.run("reset").ok, "reset failed")
     world.send("set_position", fen=referee.board.fen())
     ok_calls = all_calls = resets = 0
     began = time.monotonic()

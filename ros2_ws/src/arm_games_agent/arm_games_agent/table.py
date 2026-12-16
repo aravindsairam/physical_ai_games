@@ -22,6 +22,19 @@ def say(text: str) -> None:
     print(text, flush=True)
 
 
+def check_model(claude: dict) -> None:
+    """Without a price the cost could not be counted, and the spending limit would not hold."""
+    if claude["model"] not in claude["prices_usd_per_mtok"]:
+        raise SystemExit(f"There is no price for {claude['model']}. Add one under claude.prices_usd_per_mtok in "
+                         "config/arm_games.yaml.")
+
+
+def check_ready() -> None:
+    """Exit with a clear message if a game could not start. Nothing is sent to Claude."""
+    check_model(load_config()["claude"])
+    claude_client()
+
+
 class Table:
     """What stays the same from game to game: the robot, the cameras, the keyboard and the page."""
 
@@ -37,7 +50,11 @@ class Table:
 
     # The page talks to whichever game is on.
     def state(self) -> dict:
-        return {**self.view.state(), "busy": self.interrupt.active} if self.view else {}
+        if self.view is None:
+            return {}
+        on = self.interrupt
+        stopping = on.active and ("quit" if on.quit else "reset" if on.reset else None) or None
+        return {**self.view.state(), "busy": on.active, "stopping": stopping}
 
     def act(self, request) -> bool:
         return self.view is not None and self.view.act(request)
@@ -53,7 +70,7 @@ def open_page_unless_open(server, url: str, wait_s: float = 6.0) -> None:
     timer.start()
 
 
-def make_loop_factory(table: Table, *, system: str, tools, max_tool_calls: int, events, spend):
+def make_loop_factory(table: Table, *, system: str, tools, max_tool_calls: int, events, spend, should_stop):
     """A function that starts a fresh conversation, past the spend cap if the owner chose to go on."""
     claude = table.cfg["claude"]
 
@@ -62,7 +79,7 @@ def make_loop_factory(table: Table, *, system: str, tools, max_tool_calls: int, 
             spend.cap_usd = spend.total_usd + claude["spend_cap_usd"]
             say(f"Going on past the spend cap; the next stop is at ${spend.cap_usd:.2f}.")
         return ClaudeLoop(table.client, model=claude["model"], effort=claude["effort"], max_tokens=claude["max_tokens"],
-                          system=system, tools=tools, max_tool_calls=max_tool_calls, events=events, spend=spend)
+                          system=system, tools=tools, max_tool_calls=max_tool_calls, events=events, spend=spend, should_stop=should_stop)
     return make_loop
 
 
@@ -71,7 +88,9 @@ def run_table(client, *, node_name: str, live_views: list[str], welcome: str, pl
     parser = argparse.ArgumentParser()
     parser.add_argument("--open", action="store_true", help="open the page in the browser")
     args, _ = parser.parse_known_args()
-    client, cfg = client or claude_client(), load_config()
+    cfg = load_config()
+    check_model(cfg["claude"])
+    client = client or claude_client()
     table = Table(client, cfg, start_node(node_name), live_views)
     url = f"http://localhost:{PORT}"
     say(f"{welcome.format(model=cfg['claude']['model'])} {url}\nCtrl-C in this window closes everything.")

@@ -104,7 +104,7 @@ class _Workcell:
         self._world, self._skills = WorldClient(node), SkillClient(node)
         self.hand = RealChessBackend(referee=ChessReferee(), skills=self._skills, world=self._world, geom=self._geom,
                                      camera=CameraClient(node, settle_s=1.5), events=events, interrupt=Interrupt())
-        if not self._skills.run("reset", new_game=True).ok:
+        if not self._skills.run("reset").ok:
             sys.exit("The robot is not ready. Is the launch file running?")
 
     def set_up(self, case: dict) -> None:
